@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LitmusQE — Adversarial Edge-Case Testing</title>
+  <style>
+    :root {
+      --bg:        #0a0c10;
+      --bg2:       #111318;
+      --bg3:       #181c24;
+      --border:    #1e2533;
+      --accent:    #7c6af7;
+      --accent2:   #5ba3f5;
+      --accent3:   #4dd9ac;
+      --red:       #f56565;
+      --yellow:    #f6c90e;
+      --green:     #48bb78;
+      --text:      #e4e8f0;
+      --muted:     #6b7694;
+      --code-bg:   #0d1117;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ─────────────────────────────────────────── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2.5rem;
+      height: 60px;
+      background: rgba(10,12,16,0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-size: 1.15rem; font-weight: 700; letter-spacing: -0.3px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a {
+      color: var(--muted); text-decoration: none; font-size: 0.875rem;
+      font-weight: 500; transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      background: var(--accent); color: #fff; text-decoration: none;
+      padding: 0.4rem 1rem; border-radius: 6px; font-size: 0.85rem;
+      font-weight: 600; transition: opacity 0.2s;
+    }
+    .nav-cta:hover { opacity: 0.85; }
+
+    /* ── HERO ─────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 6rem 2rem 4rem;
+      position: relative; overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 900px 600px at 50% 0%, rgba(124,106,247,0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 600px 400px at 80% 80%, rgba(91,163,245,0.08) 0%, transparent 60%);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3);
+      color: var(--accent); border-radius: 100px; padding: 0.3rem 0.9rem;
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em;
+      text-transform: uppercase; margin-bottom: 1.5rem;
+    }
+    .hero-badge .dot { width: 6px; height: 6px; background: var(--accent3); border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+    h1 {
+      font-size: clamp(2.6rem, 6vw, 4.2rem);
+      font-weight: 800; letter-spacing: -1.5px;
+      line-height: 1.1; margin-bottom: 1.25rem;
+    }
+    h1 span {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 50%, var(--accent3) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero-sub {
+      max-width: 600px; font-size: 1.1rem; color: var(--muted);
+      margin: 0 auto 2.5rem; line-height: 1.7;
+    }
+    .hero-ctas { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.7rem 1.5rem; border-radius: 8px;
+      font-size: 0.9rem; font-weight: 600; text-decoration: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent); color: #fff;
+      box-shadow: 0 0 20px rgba(124,106,247,0.35);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 24px rgba(124,106,247,0.5); }
+    .btn-secondary {
+      background: var(--bg3); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── HERO TERMINAL ───────────────────────────────── */
+    .hero-terminal {
+      margin: 3.5rem auto 0;
+      max-width: 680px; width: 100%;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+      text-align: left;
+    }
+    .terminal-bar {
+      background: var(--bg3); padding: 0.7rem 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .terminal-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .terminal-dot.r { background: #ff5f57; }
+    .terminal-dot.y { background: #febc2e; }
+    .terminal-dot.g { background: #28c840; }
+    .terminal-title {
+      flex: 1; text-align: center; font-size: 0.75rem;
+      color: var(--muted); font-family: monospace;
+    }
+    .terminal-body { padding: 1.25rem 1.5rem; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.82rem; line-height: 1.75; }
+    .t-prompt { color: var(--accent); }
+    .t-cmd { color: var(--text); }
+    .t-comment { color: var(--muted); }
+    .t-success { color: var(--green); }
+    .t-warn { color: var(--yellow); }
+    .t-err { color: var(--red); }
+    .t-info { color: var(--accent2); }
+    .t-dim { color: var(--muted); }
+
+    /* ── SECTIONS ────────────────────────────────────── */
+    section { padding: 6rem 2rem; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .section-label {
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--accent); margin-bottom: 0.75rem;
+    }
+    h2 {
+      font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+      font-weight: 800; letter-spacing: -0.5px;
+      margin-bottom: 1rem; line-height: 1.2;
+    }
+    .section-desc { color: var(--muted); font-size: 1rem; max-width: 560px; line-height: 1.7; margin-bottom: 3rem; }
+
+    /* ── PIPELINE ─────────────────────────────────────── */
+    #pipeline { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .pipeline-stages {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0;
+      position: relative;
+    }
+    .stage {
+      padding: 1.75rem 1.25rem;
+      position: relative;
+      border-right: 1px solid var(--border);
+    }
+    .stage:last-child { border-right: none; }
+    .stage::after {
+      content: '→';
+      position: absolute; right: -0.8rem; top: 50%;
+      transform: translateY(-50%);
+      color: var(--accent); font-size: 1rem; z-index: 2;
+    }
+    .stage:last-child::after { display: none; }
+    .stage-num {
+      font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em;
+      color: var(--accent); text-transform: uppercase; margin-bottom: 0.5rem;
+    }
+    .stage-icon { font-size: 1.75rem; margin-bottom: 0.75rem; display: block; }
+    .stage h3 { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.4rem; color: var(--text); }
+    .stage p { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+    .stage-tag {
+      display: inline-block; margin-top: 0.7rem;
+      font-size: 0.68rem; font-weight: 600;
+      padding: 0.15rem 0.5rem; border-radius: 4px;
+    }
+    .tag-llm { background: rgba(124,106,247,0.15); color: var(--accent); }
+    .tag-local { background: rgba(77,217,172,0.12); color: var(--accent3); }
+    .tag-sandbox { background: rgba(91,163,245,0.12); color: var(--accent2); }
+
+    /* ── METRICS ─────────────────────────────────────── */
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem;
+      margin-bottom: 3rem;
+    }
+    .metric-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 1.5rem;
+      transition: border-color 0.2s;
+    }
+    .metric-card:hover { border-color: var(--accent); }
+    .metric-value {
+      font-size: 2.5rem; font-weight: 800; letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .metric-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; font-weight: 600; }
+    .metric-desc { font-size: 0.75rem; color: var(--muted); margin-top: 0.5rem; line-height: 1.4; }
+
+    .provider-table {
+      width: 100%; border-collapse: collapse;
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden;
+    }
+    .provider-table th {
+      padding: 0.9rem 1.25rem; text-align: left;
+      font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--muted);
+      background: var(--bg3); border-bottom: 1px solid var(--border);
+    }
+    .provider-table td {
+      padding: 0.9rem 1.25rem; font-size: 0.875rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .provider-table tr:last-child td { border-bottom: none; }
+    .provider-table tr:hover td { background: rgba(124,106,247,0.04); }
+    .badge {
+      display: inline-block; padding: 0.2rem 0.55rem;
+      border-radius: 5px; font-size: 0.72rem; font-weight: 700;
+    }
+    .badge-green { background: rgba(72,187,120,0.15); color: var(--green); }
+    .badge-blue  { background: rgba(91,163,245,0.15); color: var(--accent2); }
+    .badge-purple{ background: rgba(124,106,247,0.15); color: var(--accent); }
+    .badge-yellow{ background: rgba(246,201,14,0.15); color: var(--yellow); }
+
+    /* ── CLIENT SHOWCASES ─────────────────────────────── */
+    .clients-grid {
+      display: flex; flex-direction: column; gap: 5rem;
+    }
+    .client-showcase {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center;
+    }
+    .client-showcase.reverse { direction: rtl; }
+    .client-showcase.reverse > * { direction: ltr; }
+    .client-info {}
+    .client-icon {
+      width: 48px; height: 48px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; margin-bottom: 1.25rem;
+    }
+    .ci-vscode { background: linear-gradient(135deg, #007acc, #0063b1); }
+    .ci-cli    { background: linear-gradient(135deg, #2d2d2d, #111); border: 1px solid #333; }
+    .ci-react  { background: linear-gradient(135deg, #20232a, #282c34); }
+    .client-title { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.3px; margin-bottom: 0.75rem; }
+    .client-desc { color: var(--muted); font-size: 0.9rem; line-height: 1.7; margin-bottom: 1.5rem; }
+    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
+    .feature-list li {
+      display: flex; align-items: flex-start; gap: 0.6rem;
+      font-size: 0.875rem; color: var(--muted);
+    }
+    .feature-list li::before {
+      content: '✓'; color: var(--accent3);
+      font-weight: 700; flex-shrink: 0; margin-top: 0.05rem;
+    }
+
+    /* ── MOCK WINDOWS ─────────────────────────────────── */
+    .mock-window {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px; overflow: hidden;
+      box-shadow: 0 16px 48px rgba(0,0,0,0.4);
+    }
+    .mock-titlebar {
+      background: var(--bg3);
+      padding: 0.65rem 1rem;
+      display: flex; align-items: center; gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .mock-titlebar .dots { display: flex; gap: 6px; }
+    .mock-titlebar .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .mock-titlebar .dot.r { background: #ff5f57; }
+    .mock-titlebar .dot.y { background: #febc2e; }
+    .mock-titlebar .dot.g { background: #28c840; }
+    .mock-titlebar .title { flex: 1; text-align: center; font-size: 0.72rem; color: var(--muted); font-family: monospace; }
+    .mock-body { padding: 1.2rem 1.4rem; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.78rem; line-height: 1.75; }
+
+    /* VS Code mockup */
+    .vscode-mock { overflow: hidden; }
+    .vscode-sidebar {
+      background: #1e1e1e; width: 100%; padding: 0.75rem;
+      border-bottom: 1px solid #333;
+      font-size: 0.72rem; font-family: monospace; color: #9d9d9d;
+    }
+    .vscode-editor { background: #1e1e1e; padding: 0.75rem 1rem; font-size: 0.75rem; font-family: 'Fira Code', monospace; line-height: 1.8; }
+    .vsc-blue    { color: #569cd6; }
+    .vsc-yellow  { color: #dcdcaa; }
+    .vsc-green   { color: #6a9955; }
+    .vsc-orange  { color: #ce9178; }
+    .vsc-purple  { color: #c586c0; }
+    .vsc-white   { color: #d4d4d4; }
+    .vsc-gray    { color: #808080; }
+    .vscode-notification {
+      background: #252526; border: 1px solid #454545;
+      padding: 0.6rem 0.85rem;
+      font-size: 0.72rem; font-family: sans-serif; color: #ccc;
+      display: flex; align-items: center; gap: 0.5rem;
+      border-radius: 0;
+    }
+    .notif-spinner {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid rgba(124,106,247,0.3);
+      border-top-color: var(--accent);
+      animation: spin 0.8s linear infinite; flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .vscode-panel {
+      background: #1e1e1e; border-top: 1px solid #333;
+      padding: 0.75rem 1rem; font-family: 'Fira Code', monospace;
+    }
+    .panel-header { font-size: 0.68rem; color: #569cd6; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .panel-row { display: flex; justify-content: space-between; font-size: 0.72rem; padding: 0.15rem 0; }
+    .panel-row .label { color: #9d9d9d; }
+    .panel-row .val-good { color: #4ec9b0; }
+    .panel-row .val-bad { color: #f44747; }
+    .panel-row .val-muted { color: #9d9d9d; }
+
+    /* React mockup */
+    .react-mock { background: #1a1a2e; }
+    .react-header {
+      background: #16213e; padding: 0.75rem 1.2rem;
+      border-bottom: 1px solid #0f3460;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .react-logo { font-size: 0.85rem; font-weight: 700; color: #7c6af7; }
+    .react-tagline { font-size: 0.7rem; color: #6b7694; }
+    .react-body { padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+    .react-card {
+      background: #16213e; border: 1px solid #0f3460;
+      border-radius: 8px; padding: 0.75rem 1rem;
+    }
+    .react-card-title { font-size: 0.7rem; font-weight: 700; color: #7c6af7; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    .react-field {
+      display: flex; align-items: center; gap: 0.5rem;
+      background: #0d1117; border: 1px solid #1e2533;
+      border-radius: 5px; padding: 0.4rem 0.6rem;
+      font-size: 0.72rem; font-family: monospace; color: #e4e8f0;
+      margin-bottom: 0.4rem;
+    }
+    .react-select { color: #7c6af7; }
+    .react-textarea {
+      width: 100%; background: #0d1117; border: 1px solid #1e2533;
+      border-radius: 5px; padding: 0.5rem 0.7rem;
+      font-size: 0.68rem; font-family: monospace; color: #e4e8f0;
+      line-height: 1.6; min-height: 60px; resize: none;
+    }
+    .react-btn {
+      background: #7c6af7; color: #fff; border: none;
+      border-radius: 6px; padding: 0.45rem 1rem;
+      font-size: 0.78rem; font-weight: 700; cursor: pointer;
+      width: 100%;
+    }
+    .results-summary {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem;
+    }
+    .rs-item {
+      background: #0d1117; border-radius: 5px; padding: 0.5rem;
+      text-align: center; border: 1px solid #1e2533;
+    }
+    .rs-num { font-size: 1.1rem; font-weight: 800; }
+    .rs-num.pass { color: #48bb78; }
+    .rs-num.fail { color: #f56565; }
+    .rs-num.tot  { color: #5ba3f5; }
+    .rs-label { font-size: 0.62rem; color: #6b7694; }
+    .failure-item {
+      background: rgba(245,101,101,0.06); border: 1px solid rgba(245,101,101,0.2);
+      border-radius: 5px; padding: 0.5rem 0.7rem; margin-top: 0.4rem;
+    }
+    .fi-cat { font-size: 0.65rem; color: #f56565; font-weight: 700; text-transform: uppercase; }
+    .fi-desc { font-size: 0.7rem; color: #9d9d9d; margin-top: 0.15rem; }
+    .fi-err { font-size: 0.65rem; color: #f56565; font-family: monospace; margin-top: 0.2rem; }
+
+    /* ── CATEGORIES ────────────────────────────────────── */
+    #categories { background: var(--bg2); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .categories-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px;
+      background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    .cat-cell {
+      background: var(--bg2); padding: 1.25rem 1rem;
+      transition: background 0.2s;
+    }
+    .cat-cell:hover { background: var(--bg3); }
+    .cat-num { font-size: 0.68rem; font-weight: 700; color: var(--accent); margin-bottom: 0.35rem; }
+    .cat-icon { font-size: 1.3rem; display: block; margin-bottom: 0.4rem; }
+    .cat-name { font-size: 0.8rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .cat-example { font-size: 0.7rem; color: var(--muted); font-family: monospace; }
+
+    /* ── PROVIDERS ─────────────────────────────────────── */
+    .providers-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem;
+      margin-top: 2.5rem;
+    }
+    .provider-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.25rem 1rem;
+      text-align: center; transition: border-color 0.2s, transform 0.2s;
+    }
+    .provider-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .provider-card .picon { font-size: 1.75rem; display: block; margin-bottom: 0.5rem; }
+    .provider-card .pname { font-size: 0.85rem; font-weight: 700; margin-bottom: 0.25rem; }
+    .provider-card .ptag { font-size: 0.68rem; color: var(--muted); }
+
+    /* ── FOOTER ────────────────────────────────────────── */
+    footer {
+      background: var(--bg2); border-top: 1px solid var(--border);
+      padding: 3rem 2rem; text-align: center;
+    }
+    .footer-logo {
+      font-size: 1.3rem; font-weight: 800; letter-spacing: -0.3px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+    .footer-desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 1.5rem; }
+    .footer-links { display: flex; gap: 1.5rem; justify-content: center; flex-wrap: wrap; }
+    .footer-links a { color: var(--muted); text-decoration: none; font-size: 0.85rem; transition: color 0.2s; }
+    .footer-links a:hover { color: var(--text); }
+    .footer-copy { margin-top: 2rem; font-size: 0.75rem; color: var(--muted); }
+
+    /* ── RESPONSIVE ────────────────────────────────────── */
+    @media (max-width: 900px) {
+      .pipeline-stages { grid-template-columns: 1fr 1fr; }
+      .stage::after { display: none; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .client-showcase { grid-template-columns: 1fr; }
+      .client-showcase.reverse { direction: ltr; }
+      .categories-grid { grid-template-columns: repeat(2, 1fr); }
+      .providers-grid { grid-template-columns: repeat(3, 1fr); }
+      .nav-links { display: none; }
+    }
+    @media (max-width: 580px) {
+      .metrics-grid { grid-template-columns: 1fr 1fr; }
+      .providers-grid { grid-template-columns: repeat(2, 1fr); }
+      h1 { font-size: 2.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <span class="nav-logo">LitmusQE</span>
+  <ul class="nav-links">
+    <li><a href="#pipeline">Pipeline</a></li>
+    <li><a href="#clients">Clients</a></li>
+    <li><a href="#metrics">Metrics</a></li>
+    <li><a href="#categories">Categories</a></li>
+  </ul>
+  <a class="nav-cta" href="https://github.com/pavan-garlapati/LitmusQE" target="_blank">GitHub ↗</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">
+    <span class="dot"></span>
+    Adversarial Edge-Case Testing
+  </div>
+  <h1>Find bugs before<br><span>your users do.</span></h1>
+  <p class="hero-sub">
+    LitmusQE submits a Python function and returns a full failure report — 50 adversarial test cases generated by AI, validated by AST, scored for relevance, refined for coverage, and executed in a sandboxed environment. No test cases to write.
+  </p>
+  <div class="hero-ctas">
+    <a class="btn btn-primary" href="https://github.com/pavan-garlapati/LitmusQE" target="_blank">
+      ⭐ View on GitHub
+    </a>
+    <a class="btn btn-secondary" href="#pipeline">
+      See how it works →
+    </a>
+  </div>
+
+  <div class="hero-terminal">
+    <div class="terminal-bar">
+      <span class="terminal-dot r"></span>
+      <span class="terminal-dot y"></span>
+      <span class="terminal-dot g"></span>
+      <span class="terminal-title">litmus analyze — zsh</span>
+    </div>
+    <div class="terminal-body">
+      <div><span class="t-prompt">$ </span><span class="t-cmd">litmus analyze utils.py --function parse_email --provider gemini</span></div>
+      <div class="t-dim">  Found function: parse_email (12 lines)</div>
+      <div class="t-dim">  Running pipeline... ━━━━━━━━━━━━━━━━━━━━━━━━━━ 100%</div>
+      <br>
+      <div><span class="t-success">✓ Analysis complete — 15 failures detected out of 50 tests</span></div>
+      <br>
+      <div class="t-warn">┌─ FAILURE REPORT ──────────────────────────────────────┐</div>
+      <div><span class="t-err">✗ [null_none_inputs]</span>   <span class="t-dim">parse_email(None) → AttributeError</span></div>
+      <div><span class="t-err">✗ [encoding_attacks]</span>  <span class="t-dim">parse_email("üser@héllo.com") → ValueError</span></div>
+      <div><span class="t-err">✗ [boundary_values]</span>   <span class="t-dim">parse_email("a" * 10000) → RecursionError</span></div>
+      <div><span class="t-err">✗ [type_confusion]</span>    <span class="t-dim">parse_email(42) → TypeError</span></div>
+      <div class="t-dim">  ...11 more failures</div>
+      <br>
+      <div class="t-info">  Pipeline  15.2s total  │  Provider: gemini-2.5-flash</div>
+      <div class="t-info">  Coverage  9/10 categories hit  │  Regenerated: 4 tests</div>
+    </div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section id="pipeline">
+  <div class="container">
+    <div class="section-label">How it works</div>
+    <h2>A five-stage AI pipeline</h2>
+    <p class="section-desc">Each function submitted to POST /analyze runs through five stages — three LLM calls and two deterministic passes — before any code is executed.</p>
+
+    <div class="pipeline-stages">
+      <div class="stage">
+        <div class="stage-num">Stage 1</div>
+        <span class="stage-icon">⚡</span>
+        <h3>Adversarial Generation</h3>
+        <p>LLM generates 50 test cases across all 10 adversarial categories. Thinks like an attacker.</p>
+        <span class="stage-tag tag-llm">LLM call</span>
+      </div>
+      <div class="stage">
+        <div class="stage-num">Stage 2</div>
+        <span class="stage-icon">🔍</span>
+        <h3>AST Validation</h3>
+        <p>Syntax-validates every generated test. Invalid tests are regenerated with the LLM up to 2×.</p>
+        <span class="stage-tag tag-local">Deterministic</span>
+      </div>
+      <div class="stage">
+        <div class="stage-num">Stage 3</div>
+        <span class="stage-icon">🎯</span>
+        <h3>Relevance Filtering</h3>
+        <p>Separate LLM call scores each test 1–3 against the function's domain. Low scores flagged.</p>
+        <span class="stage-tag tag-llm">LLM call</span>
+      </div>
+      <div class="stage">
+        <div class="stage-num">Stage 4</div>
+        <span class="stage-icon">🔄</span>
+        <h3>Self-Refinement</h3>
+        <p>Replaces weak tests, fills underrepresented categories. Re-validates new tests via Stage 2.</p>
+        <span class="stage-tag tag-llm">LLM call</span>
+      </div>
+      <div class="stage">
+        <div class="stage-num">Stage 5</div>
+        <span class="stage-icon">🧪</span>
+        <h3>Sandboxed Execution</h3>
+        <p>Each test wrapped in a try/except script, submitted to Judge0. Real stdout, stderr, exit codes.</p>
+        <span class="stage-tag tag-sandbox">Judge0</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CLIENTS -->
+<section id="clients">
+  <div class="container">
+    <div class="section-label">Client Interfaces</div>
+    <h2>Three ways to use LitmusQE</h2>
+    <p class="section-desc">The FastAPI backend is the product. Every client is a thin consumer of the same API — pick the interface that fits your workflow.</p>
+
+    <div class="clients-grid">
+
+      <!-- VS Code Extension -->
+      <div class="client-showcase">
+        <div class="client-info">
+          <div class="client-icon ci-vscode">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+              <path d="M17.5 2L21 5.5 9 12l12 6.5L17.5 22l-15-10 15-10z" fill="white" opacity="0.8"/>
+            </svg>
+          </div>
+          <div class="client-title">VS Code Extension</div>
+          <p class="client-desc">
+            Analyze any Python function without leaving your editor. Place the cursor inside a function, trigger <code style="background:var(--bg3);padding:0.15em 0.4em;border-radius:4px;font-size:0.85em">Cmd+Shift+P → LitmusQE: Analyze</code>, and results appear in a dedicated WebView panel alongside your code.
+          </p>
+          <ul class="feature-list">
+            <li>Extracts the function at cursor position using Python AST parsing</li>
+            <li>Progress notification during the 30–90s pipeline run</li>
+            <li>Results panel: pass/fail summary, category coverage, expandable failure reports</li>
+            <li>Save test file button — writes a <code style="font-size:0.85em">.litmusqe_tests.py</code> alongside your source</li>
+            <li>Backend URL, provider, and API key configurable via VS Code settings</li>
+            <li>Packaged as a <code style="font-size:0.85em">.vsix</code> — install with one command</li>
+          </ul>
+        </div>
+        <div class="mock-window vscode-mock">
+          <div class="mock-titlebar" style="background:#3c3c3c; border-bottom-color:#333;">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span class="title" style="color:#969696">utils.py — LitmusQE</span>
+          </div>
+          <div class="vscode-editor">
+            <div><span class="vsc-blue">def</span> <span class="vsc-yellow">parse_email</span><span class="vsc-white">(email: </span><span class="vsc-blue">str</span><span class="vsc-white">) -> </span><span class="vsc-blue">dict</span><span class="vsc-white">:</span></div>
+            <div style="padding-left:1.2rem"><span class="vsc-green">"""Parse an email into user and domain."""</span></div>
+            <div style="padding-left:1.2rem"><span class="vsc-purple">if</span> <span class="vsc-white">'@' </span><span class="vsc-purple">not in</span> <span class="vsc-white">email:</span></div>
+            <div style="padding-left:2.4rem"><span class="vsc-purple">raise</span> <span class="vsc-yellow">ValueError</span><span class="vsc-white">(</span><span class="vsc-orange">"invalid"</span><span class="vsc-white">)</span></div>
+            <div style="padding-left:1.2rem"><span class="vsc-white">user, domain = email.split(</span><span class="vsc-orange">'@'</span><span class="vsc-white">, </span><span class="vsc-white" style="color:#b5cea8">1</span><span class="vsc-white">)</span></div>
+            <div style="padding-left:1.2rem"><span class="vsc-purple">return</span> <span class="vsc-white">{</span><span class="vsc-orange">"user"</span><span class="vsc-white">: user, </span><span class="vsc-orange">"domain"</span><span class="vsc-white">: domain}</span></div>
+            <div style="color:#569cd6;font-size:0.7rem;margin-top:0.4rem;">          <span style="color:#7c6af7">▌ cursor here</span></div>
+          </div>
+          <div class="vscode-notification">
+            <span class="notif-spinner"></span>
+            LitmusQE: Analyzing "parse_email"… Running pipeline (this may take 30–90s)
+          </div>
+          <div class="vscode-panel">
+            <div class="panel-header">LitmusQE Results — parse_email</div>
+            <div class="panel-row"><span class="label">Tests run</span><span class="val-muted">47 / 50</span></div>
+            <div class="panel-row"><span class="label">Passed</span><span class="val-good">32</span></div>
+            <div class="panel-row"><span class="label">Failed</span><span class="val-bad">15</span></div>
+            <div class="panel-row"><span class="label">Categories hit</span><span class="val-good">9 / 10</span></div>
+            <div class="panel-row"><span class="label">Pipeline time</span><span class="val-muted">14.8s</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLI -->
+      <div class="client-showcase reverse">
+        <div class="client-info">
+          <div class="client-icon ci-cli">
+            <span style="font-size:1.3rem;color:#4dd9ac">&#62;_</span>
+          </div>
+          <div class="client-title">CLI Client</div>
+          <p class="client-desc">
+            Analyze functions directly from the terminal with <code style="background:var(--bg3);padding:0.15em 0.4em;border-radius:4px;font-size:0.85em">litmus</code>. Reads Python files, extracts functions by name, and renders structured failure reports with rich terminal formatting. Designed for scripting and CI pipelines.
+          </p>
+          <ul class="feature-list">
+            <li><code style="font-size:0.85em">litmus analyze file.py --function name</code> — analyze a single function</li>
+            <li><code style="font-size:0.85em">litmus analyze file.py --all</code> — analyze every top-level function</li>
+            <li><code style="font-size:0.85em">litmus providers list</code> — list providers on the backend</li>
+            <li><code style="font-size:0.85em">litmus config set provider cerebras</code> — persist default settings</li>
+            <li>Config stored at <code style="font-size:0.85em">~/.litmus/config.yaml</code> — backend URL, provider, API keys</li>
+            <li>Rich terminal output — progress spinner, tables, colored failure reports</li>
+          </ul>
+        </div>
+        <div class="mock-window">
+          <div class="mock-titlebar">
+            <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+            <span class="title">litmus — zsh</span>
+          </div>
+          <div class="mock-body">
+            <div><span class="t-prompt">$ </span><span class="t-cmd">litmus config set provider cerebras</span></div>
+            <div><span class="t-success">✓</span> <span class="t-dim">Default provider set to cerebras</span></div>
+            <br>
+            <div><span class="t-prompt">$ </span><span class="t-cmd">litmus analyze validators.py --all</span></div>
+            <div class="t-dim">  Found 4 function(s): is_valid_ip, parse_email, check_password, sanitize</div>
+            <br>
+            <div class="t-dim">  Analyzing is_valid_ip...  ━━━━━━━━━━━━━━━━━━━ 100%</div>
+            <div><span class="t-success">  ✓ 45 passed  </span><span class="t-err">✗ 5 failed</span></div>
+            <div class="t-err">    • [malformed_structured_data]  is_valid_ip("256.0.0.1")  → returned True</div>
+            <div class="t-err">    • [null_none_inputs]           is_valid_ip(None)          → AttributeError</div>
+            <br>
+            <div class="t-dim">  Analyzing parse_email... ━━━━━━━━━━━━━━━━━━━ 100%</div>
+            <div><span class="t-success">  ✓ 35 passed  </span><span class="t-err">✗ 15 failed</span></div>
+            <div class="t-err">    • [encoding_attacks]   parse_email("üser@héllo.com") → ValueError</div>
+            <div class="t-err">    • [type_confusion]     parse_email(42)               → TypeError</div>
+            <br>
+            <div class="t-info">  ─────────────────────────────────────────────</div>
+            <div class="t-info">  Total: 160 tests │ 120 passed │ 40 failed</div>
+            <div class="t-info">  Providers: cerebras/llama3.1-8b  │  Exec: Judge0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- React App -->
+      <div class="client-showcase">
+        <div class="client-info">
+          <div class="client-icon ci-react">
+            <span style="font-size:1.5rem">⚛</span>
+          </div>
+          <div class="client-title">React Web App</div>
+          <p class="client-desc">
+            A browser-based interface for interactive adversarial testing. Paste a function, select a provider, enter an API key, and get full results without installing anything. Built with Vite + TypeScript.
+          </p>
+          <ul class="feature-list">
+            <li>Code editor with language selector (Python, with more languages on the roadmap)</li>
+            <li>Provider dropdown: Gemini, Claude, Cerebras, OpenRouter, Ollama</li>
+            <li>API key input shown only for providers that require one</li>
+            <li>Loading state with progress feedback during analysis</li>
+            <li>Results panel: pass/fail counts, pipeline metadata, stage timing breakdown</li>
+            <li>Category coverage table — highlights categories with fewer than 3 tests</li>
+            <li>Expandable failure reports with input code, error type, stderr, and copy button</li>
+          </ul>
+        </div>
+        <div class="mock-window react-mock">
+          <div class="react-header">
+            <span class="react-logo">LitmusQE</span>
+            <span class="react-tagline">Adversarial edge-case testing</span>
+          </div>
+          <div class="react-body">
+            <div class="react-card">
+              <div class="react-card-title">Configuration</div>
+              <div class="react-field">
+                <span style="color:#6b7694;font-size:0.68rem">Provider</span>
+                <span class="react-select">▾ gemini-2.5-flash</span>
+              </div>
+              <div class="react-field">
+                <span style="color:#6b7694;font-size:0.68rem">API Key</span>
+                <span style="color:#6b7694">••••••••••••••••••••••</span>
+              </div>
+            </div>
+            <div class="react-card">
+              <div class="react-card-title">Code</div>
+              <div class="react-textarea" style="display:block">
+                <span style="color:#7c6af7">def</span> <span style="color:#dcdcaa">parse_email</span>(email: <span style="color:#7c6af7">str</span>) -> <span style="color:#7c6af7">dict</span>:<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7c6af7">if</span> <span style="color:#ce9178">'@'</span> <span style="color:#7c6af7">not in</span> email:<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7c6af7">raise</span> ValueError(<span style="color:#ce9178">"invalid"</span>)<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;user, domain = email.split(<span style="color:#ce9178">'@'</span>, <span style="color:#b5cea8">1</span>)<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:#7c6af7">return</span> {<span style="color:#ce9178">"user"</span>: user, <span style="color:#ce9178">"domain"</span>: domain}
+              </div>
+              <button class="react-btn">⚡ Analyze</button>
+            </div>
+            <div class="react-card">
+              <div class="react-card-title">Results — parse_email</div>
+              <div class="results-summary">
+                <div class="rs-item"><div class="rs-num tot">50</div><div class="rs-label">Total</div></div>
+                <div class="rs-item"><div class="rs-num pass">35</div><div class="rs-label">Passed</div></div>
+                <div class="rs-item"><div class="rs-num fail">15</div><div class="rs-label">Failed</div></div>
+              </div>
+              <div style="margin-top:0.6rem">
+                <div class="failure-item">
+                  <div class="fi-cat">null_none_inputs</div>
+                  <div class="fi-desc">Pass None as email argument</div>
+                  <div class="fi-err">AttributeError: 'NoneType' has no attribute '__contains__'</div>
+                </div>
+                <div class="failure-item">
+                  <div class="fi-cat">encoding_attacks</div>
+                  <div class="fi-desc">Unicode NFC/NFD normalized email</div>
+                  <div class="fi-err">ValueError: email contains invalid characters</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- METRICS -->
+<section id="metrics" style="background:var(--bg2); border-top:1px solid var(--border);">
+  <div class="container">
+    <div class="section-label">Evaluation Results</div>
+    <h2>Benchmarked on 28 hand-crafted buggy functions</h2>
+    <p class="section-desc">Each function has a documented known bug. We measure how reliably LitmusQE catches it across providers using four metrics.</p>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-value">92.9%</div>
+        <div class="metric-label">Bug Detection Rate (BDR)</div>
+        <div class="metric-desc">Cerebras caught 26 of 28 bugs. Claude (15-function subset) achieved 100%.</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value">73.9%</div>
+        <div class="metric-label">Category Coverage Score (CCS)</div>
+        <div class="metric-desc">Average fraction of the 10 adversarial categories represented per run.</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value">6.2%</div>
+        <div class="metric-label">False Positive Rate (FPR)</div>
+        <div class="metric-desc">Ratio of irrelevant tests that slipped past the relevance filter.</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-value">27.5%</div>
+        <div class="metric-label">Refinement Delta (RD)</div>
+        <div class="metric-desc">Average CCS improvement after Stage 4 self-refinement — validates the extra LLM pass.</div>
+      </div>
+    </div>
+
+    <table class="provider-table">
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>Model</th>
+          <th>Functions</th>
+          <th>BDR</th>
+          <th>CCS</th>
+          <th>FPR</th>
+          <th>RD</th>
+          <th>Avg Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Cerebras</strong> <span class="badge badge-green">Primary</span></td>
+          <td style="color:var(--muted);font-family:monospace;font-size:0.8rem">llama3.1-8b</td>
+          <td>28 / 28</td>
+          <td><span class="badge badge-blue">92.9%</span></td>
+          <td>73.9%</td>
+          <td>6.2%</td>
+          <td>27.5%</td>
+          <td style="font-family:monospace;font-size:0.82rem">15.1s</td>
+        </tr>
+        <tr>
+          <td><strong>Claude</strong> <span class="badge badge-purple">Secondary</span></td>
+          <td style="color:var(--muted);font-family:monospace;font-size:0.8rem">claude-sonnet-4-6</td>
+          <td>15 / 28</td>
+          <td><span class="badge badge-green">100%</span></td>
+          <td>100%</td>
+          <td>0.3%</td>
+          <td>34.0%</td>
+          <td style="font-family:monospace;font-size:0.82rem">—</td>
+        </tr>
+        <tr>
+          <td><strong>Gemini</strong> <span class="badge badge-yellow">Reference</span></td>
+          <td style="color:var(--muted);font-family:monospace;font-size:0.8rem">gemini-2.5-flash</td>
+          <td>~5 / 28</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td style="font-family:monospace;font-size:0.82rem">—</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="font-size:0.75rem;color:var(--muted);margin-top:0.75rem">Gemini run was capped at ~5 functions due to free-tier API quota. Cerebras and Claude ran on the full / partial eval suite respectively.</p>
+  </div>
+</section>
+
+<!-- CATEGORIES -->
+<section id="categories">
+  <div class="container">
+    <div class="section-label">Adversarial Categories</div>
+    <h2>10 attack vectors, every run</h2>
+    <p class="section-desc">The generation prompt instructs the LLM to cover all 10 categories with a minimum of 3 tests each. Refinement fills gaps if any are underrepresented.</p>
+
+    <div class="categories-grid">
+      <div class="cat-cell">
+        <div class="cat-num">01</div>
+        <span class="cat-icon">🚫</span>
+        <div class="cat-name">Null / None Inputs</div>
+        <div class="cat-example">None, "", missing params</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">02</div>
+        <span class="cat-icon">💉</span>
+        <div class="cat-name">SQL / Command Injection</div>
+        <div class="cat-example">'; DROP TABLE users; --</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">03</div>
+        <span class="cat-icon">⚡</span>
+        <div class="cat-name">Boundary Values</div>
+        <div class="cat-example">0, -1, 2³¹-1, float('inf')</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">04</div>
+        <span class="cat-icon">🔀</span>
+        <div class="cat-name">Type Confusion</div>
+        <div class="cat-example">int where str expected</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">05</div>
+        <span class="cat-icon">🌐</span>
+        <div class="cat-name">Encoding Attacks</div>
+        <div class="cat-example">Unicode NFC/NFD, null bytes</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">06</div>
+        <span class="cat-icon">📦</span>
+        <div class="cat-name">Extremely Long Inputs</div>
+        <div class="cat-example">10 MB strings, 10M-element lists</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">07</div>
+        <span class="cat-icon">📭</span>
+        <div class="cat-name">Empty Collections</div>
+        <div class="cat-example">[], {}, set(), generators</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">08</div>
+        <span class="cat-icon">🔢</span>
+        <div class="cat-name">Negative / Zero Numerics</div>
+        <div class="cat-example">-0.0, float('nan'), NaN</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">09</div>
+        <span class="cat-icon">🔄</span>
+        <div class="cat-name">Concurrent Access</div>
+        <div class="cat-example">Shared state, race conditions</div>
+      </div>
+      <div class="cat-cell">
+        <div class="cat-num">10</div>
+        <span class="cat-icon">🧩</span>
+        <div class="cat-name">Malformed Structured Data</div>
+        <div class="cat-example">Broken JSON, unclosed XML tags</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROVIDERS -->
+<section style="padding: 5rem 2rem;">
+  <div class="container">
+    <div class="section-label">LLM Providers</div>
+    <h2>Bring your own provider</h2>
+    <p class="section-desc">
+      A clean <code style="background:var(--bg3);padding:0.15em 0.4em;border-radius:4px;font-size:0.9em">LLMProvider</code> interface means adding a new provider is a single file — no pipeline changes. API keys are passed per-request; the backend falls back to its own configured key.
+    </p>
+    <div class="providers-grid">
+      <div class="provider-card">
+        <span class="picon">✨</span>
+        <div class="pname">Gemini</div>
+        <div class="ptag">Google AI Studio</div>
+      </div>
+      <div class="provider-card">
+        <span class="picon">🤖</span>
+        <div class="pname">Claude</div>
+        <div class="ptag">Anthropic API</div>
+      </div>
+      <div class="provider-card">
+        <span class="picon">⚡</span>
+        <div class="pname">Cerebras</div>
+        <div class="ptag">Ultra-fast inference</div>
+      </div>
+      <div class="provider-card">
+        <span class="picon">🌐</span>
+        <div class="pname">OpenRouter</div>
+        <div class="ptag">Multi-model gateway</div>
+      </div>
+      <div class="provider-card">
+        <span class="picon">🖥</span>
+        <div class="pname">Ollama</div>
+        <div class="ptag">Local, no key needed</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE CALLOUT -->
+<section style="padding:0 2rem 5rem; background:transparent;">
+  <div class="container">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2.5rem 3rem;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.5rem;">
+      <div>
+        <div style="font-size:1.5rem;margin-bottom:0.75rem">🔌</div>
+        <div style="font-weight:700;margin-bottom:0.5rem;font-size:0.95rem">Provider-Agnostic</div>
+        <div style="font-size:0.82rem;color:var(--muted);line-height:1.6">The <code style="font-size:0.9em">LLMProvider</code> interface decouples the pipeline from any specific model. Swap Gemini for Claude with one env var change.</div>
+      </div>
+      <div>
+        <div style="font-size:1.5rem;margin-bottom:0.75rem">🌍</div>
+        <div style="font-weight:700;margin-bottom:0.5rem;font-size:0.95rem">Language-Agnostic</div>
+        <div style="font-size:0.82rem;color:var(--muted);line-height:1.6">The <code style="font-size:0.9em">LanguageHandler</code> interface owns syntax validation and script wrapping. Adding JavaScript or Go is one new class — zero pipeline changes.</div>
+      </div>
+      <div>
+        <div style="font-size:1.5rem;margin-bottom:0.75rem">⚙️</div>
+        <div style="font-weight:700;margin-bottom:0.5rem;font-size:0.95rem">Config-Driven Execution</div>
+        <div style="font-size:0.82rem;color:var(--muted);line-height:1.6">Judge0 endpoint lives in <code style="font-size:0.9em">.env</code>. Switch between free hosted CE, self-hosted Railway, or local Docker by changing one URL.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">LitmusQE</div>
+  <div class="footer-desc">Adversarial edge-case testing for Python functions — powered by AI, executed in a sandbox.</div>
+  <div class="footer-links">
+    <a href="https://github.com/pavan-garlapati/LitmusQE" target="_blank">GitHub</a>
+    <a href="https://github.com/pavan-garlapati/LitmusQE/blob/main/README.md" target="_blank">Documentation</a>
+    <a href="https://github.com/pavan-garlapati/LitmusQE/tree/main/backend" target="_blank">Backend (FastAPI)</a>
+    <a href="https://github.com/pavan-garlapati/LitmusQE/tree/main/clients/react" target="_blank">React App</a>
+    <a href="https://github.com/pavan-garlapati/LitmusQE/tree/main/clients/cli" target="_blank">CLI Client</a>
+    <a href="https://github.com/pavan-garlapati/LitmusQE/tree/main/clients/vscode" target="_blank">VS Code Extension</a>
+  </div>
+  <div class="footer-copy">Built with FastAPI · Judge0 · Gemini · Claude · Cerebras · React · TypeScript</div>
+</footer>
+
+</body>
+</html>
